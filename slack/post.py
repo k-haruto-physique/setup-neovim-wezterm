@@ -70,6 +70,10 @@ WORKSPACE = ""   # --workspace で選んだワークスペース（空＝いつ�
 # （本人「本体であなたが返信するのは claude-haruto は変えなくていい」「メンション用とか応答用とか」）。＝今は付け替えを止めるワークスペースは無い。
 # 応答用の名前あてのメンション（ボットの番号あて）は、受け口の 1 分ごとの見直し（対応表の poll_every）で拾う。
 PLAIN_SENDER_WORKSPACES: set[str] = set()
+# 表示名の読み替え（2026-12-02 本人「Claude-Reply」「絶対変えたほうがいい紛らわしいから」）。
+# スマホのメンションの候補に、メンションする相手（ボットの利用者 Claude Haruto）と、返事を書く側（アプリそのもの）の 2 つが出る。
+# 返事に出る名前とアプリの名前を Claude-Reply にそろえて見分けやすくする。呼ぶ側（各リポの道具・対応表）が古い名前を渡しても、ここで読み替える。
+NAME_ALIASES = {"Claude-Haruto": "Claude-Reply"}
 
 
 def set_workspace(name: str | None) -> None:
@@ -245,7 +249,7 @@ def build_payload(channel: str, text: str, name: str | None, icon: str | None,
     if WORKSPACE in PLAIN_SENDER_WORKSPACES:
         name = icon = None      # アプリそのものの名前と絵で出す（下の PLAIN_SENDER_WORKSPACES の説明）
     if name:
-        payload["username"] = name
+        payload["username"] = NAME_ALIASES.get(name, name)
     if icon:
         payload["icon_emoji"] = icon if icon.startswith(":") else f":{icon}:"
     if thread_ts:
@@ -436,6 +440,8 @@ def self_test() -> int:
     p2 = build_payload("C0TEST", "本文", None, None, "1790000000.000001")
     expect("スレッド指定が入る", p2.get("thread_ts") == "1790000000.000001")
     expect("表示名なしなら username を持たない", "username" not in p2)
+    p5 = build_payload("C0TEST", "本文", "Claude-Haruto", None, None)
+    expect("古い表示名 Claude-Haruto は Claude-Reply に読み替える", p5.get("username") == "Claude-Reply")
     PLAIN_SENDER_WORKSPACES.add("zz-plain")
     WORKSPACE = "zz-plain"
     p3 = build_payload("C0TEST", "本文", "表示名", "memo", None)
