@@ -72,7 +72,7 @@ WORKSPACE = ""   # --workspace で選んだワークスペース（空＝いつ�
 PLAIN_SENDER_WORKSPACES: set[str] = set()
 # 表示名の読み替え（2026-12-02 本人「Claude-Reply」「絶対変えたほうがいい紛らわしいから」）。
 # スマホのメンションの候補に、メンションする相手（ボットの利用者 Claude Haruto）と、返事を書く側（アプリそのもの）の 2 つが出る。
-# 返事に出る名前とアプリの名前を Claude-Haruto-Reply にそろえ、受付の側（ボットの利用者）は Claude-Haruto-Bot にして見分けやすくする（本人 12/2「Claude-haruto-reply」「受付担当は claude-haruto-bot」）。呼ぶ側（各リポの道具・対応表）が古い名前を渡しても、ここで読み替える。
+# 返事に出る名前とアプリの名前は Claude-Haruto-Reply、受付の側（メンションする相手・ボットの利用者）は Claude-Mention（本人 12/2「いまのかたちでいいかも」「分かりやすい」）。
 NAME_ALIASES = {"Claude-Haruto": "Claude-Haruto-Reply", "Claude-Reply": "Claude-Haruto-Reply"}
 
 
