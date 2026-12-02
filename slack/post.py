@@ -61,6 +61,10 @@ import urllib.request
 API = "https://slack.com/api/"
 CRED_TARGET = "claude-slack-bot"
 WORKSPACE = ""   # --workspace で選んだワークスペース（空＝いつものワークスペース）
+# 表示名と絵を付け替えずに出すワークスペース（2026-12-02 本人「claude-haruto が 2 つでてきてしまっている」「エラーぶんはメンション欄にでないように」）。
+# 付け替えた名前（username）で出した投稿は、スマホのメンションの候補に「もう 1 人」として出る。それを選ぶとあて先がボットの番号（<@B…>）になり、
+# 受け口に届かない（仕事用で 12/1・12/2 に同僚のメンションが届かなかった）。アプリそのものの名前で出せば、候補は本物の 1 つだけになる。
+PLAIN_SENDER_WORKSPACES = {"work"}
 
 
 def set_workspace(name: str | None) -> None:
@@ -233,6 +237,8 @@ def build_payload(channel: str, text: str, name: str | None, icon: str | None,
                   thread_ts: str | None) -> dict:
     payload = {"channel": channel, "text": text, "mrkdwn": True,
                "unfurl_links": False, "unfurl_media": False}
+    if WORKSPACE in PLAIN_SENDER_WORKSPACES:
+        name = icon = None      # アプリそのものの名前と絵で出す（下の PLAIN_SENDER_WORKSPACES の説明）
     if name:
         payload["username"] = name
     if icon:
@@ -421,6 +427,12 @@ def self_test() -> int:
     p2 = build_payload("C0TEST", "本文", None, None, "1790000000.000001")
     expect("スレッド指定が入る", p2.get("thread_ts") == "1790000000.000001")
     expect("表示名なしなら username を持たない", "username" not in p2)
+    global WORKSPACE
+    keep = WORKSPACE
+    WORKSPACE = "work"
+    p3 = build_payload("C0TEST", "本文", "表示名", "memo", None)
+    WORKSPACE = keep
+    expect("仕事用は表示名も絵も付け替えない", "username" not in p3 and "icon_emoji" not in p3)
     expect("リンクの展開をしない", p2.get("unfurl_links") is False)
     expect("番号リストを見つける", len(lint("見出し\n\n1. 一つ目\n2. 二つ目")) == 2)
     expect("①② と ・ は見逃す", lint("①一つ目\n\n②二つ目\n\n・三つ目") == [])
