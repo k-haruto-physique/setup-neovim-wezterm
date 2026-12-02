@@ -64,7 +64,9 @@ WORKSPACE = ""   # --workspace で選んだワークスペース（空＝いつ�
 # 表示名と絵を付け替えずに出すワークスペース（2026-12-02 本人「claude-haruto が 2 つでてきてしまっている」「エラーぶんはメンション欄にでないように」）。
 # 付け替えた名前（username）で出した投稿は、スマホのメンションの候補に「もう 1 人」として出る。それを選ぶとあて先がボットの番号（<@B…>）になり、
 # 受け口に届かない（仕事用で 12/1・12/2 に同僚のメンションが届かなかった）。アプリそのものの名前で出せば、候補は本物の 1 つだけになる。
-PLAIN_SENDER_WORKSPACES = {"work"}
+# 私用（名前の無い、いつものワークスペース＝""）も同じ（本人 12/2「プライベートリポでもスマホからの claude メンションは２つアプリが存在している様子」「これなおせないのか」「名前かえるとかしたほうがいいな」）。
+# 送り主の名前は Slack のアプリの設定の表示名で決まる（付け替えに戻すなら、このセットから外す）。
+PLAIN_SENDER_WORKSPACES = {"work", ""}
 
 
 def set_workspace(name: str | None) -> None:
@@ -420,19 +422,25 @@ def self_test() -> int:
             ng += 1
             print(f"  [NG] {label}")
 
+    global WORKSPACE
+    keep = WORKSPACE
+    WORKSPACE = "zz-selftest"      # 付け替えるワークスペースの形を確かめる
     p = build_payload("C0TEST", "本文", "表示名", "memo", None)
+    WORKSPACE = keep
     expect("表示名が username に入る", p.get("username") == "表示名")
     expect("絵文字名の前後に : が付く", p.get("icon_emoji") == ":memo:")
     expect("スレッド指定なしなら thread_ts を持たない", "thread_ts" not in p)
     p2 = build_payload("C0TEST", "本文", None, None, "1790000000.000001")
     expect("スレッド指定が入る", p2.get("thread_ts") == "1790000000.000001")
     expect("表示名なしなら username を持たない", "username" not in p2)
-    global WORKSPACE
-    keep = WORKSPACE
     WORKSPACE = "work"
     p3 = build_payload("C0TEST", "本文", "表示名", "memo", None)
     WORKSPACE = keep
     expect("仕事用は表示名も絵も付け替えない", "username" not in p3 and "icon_emoji" not in p3)
+    WORKSPACE = ""
+    p4 = build_payload("C0TEST", "本文", "表示名", "memo", None)
+    WORKSPACE = keep
+    expect("私用も表示名も絵も付け替えない", "username" not in p4 and "icon_emoji" not in p4)
     expect("リンクの展開をしない", p2.get("unfurl_links") is False)
     expect("番号リストを見つける", len(lint("見出し\n\n1. 一つ目\n2. 二つ目")) == 2)
     expect("①② と ・ は見逃す", lint("①一つ目\n\n②二つ目\n\n・三つ目") == [])
