@@ -66,7 +66,10 @@ WORKSPACE = ""   # --workspace で選んだワークスペース（空＝いつ�
 # 受け口に届かない（仕事用で 12/1・12/2 に同僚のメンションが届かなかった）。アプリそのものの名前で出せば、候補は本物の 1 つだけになる。
 # 私用（名前の無い、いつものワークスペース＝""）も同じ（本人 12/2「プライベートリポでもスマホからの claude メンションは２つアプリが存在している様子」「これなおせないのか」「名前かえるとかしたほうがいいな」）。
 # 送り主の名前は Slack のアプリの設定の表示名で決まる（付け替えに戻すなら、このセットから外す）。
-PLAIN_SENDER_WORKSPACES = {"work", ""}
+# 2026-12-02 の後半に本人が決め直した: アプリの本体の表示名を Claude-Mention（メンション用）に変え、投稿と返信は Claude-Haruto（応答用）のまま出す
+# （本人「本体であなたが返信するのは claude-haruto は変えなくていい」「メンション用とか応答用とか」）。＝今は付け替えを止めるワークスペースは無い。
+# 応答用の名前あてのメンション（ボットの番号あて）は、受け口の 1 分ごとの見直し（対応表の poll_every）で拾う。
+PLAIN_SENDER_WORKSPACES: set[str] = set()
 
 
 def set_workspace(name: str | None) -> None:
@@ -433,14 +436,17 @@ def self_test() -> int:
     p2 = build_payload("C0TEST", "本文", None, None, "1790000000.000001")
     expect("スレッド指定が入る", p2.get("thread_ts") == "1790000000.000001")
     expect("表示名なしなら username を持たない", "username" not in p2)
-    WORKSPACE = "work"
+    PLAIN_SENDER_WORKSPACES.add("zz-plain")
+    WORKSPACE = "zz-plain"
     p3 = build_payload("C0TEST", "本文", "表示名", "memo", None)
     WORKSPACE = keep
-    expect("仕事用は表示名も絵も付け替えない", "username" not in p3 and "icon_emoji" not in p3)
-    WORKSPACE = ""
-    p4 = build_payload("C0TEST", "本文", "表示名", "memo", None)
-    WORKSPACE = keep
-    expect("私用も表示名も絵も付け替えない", "username" not in p4 and "icon_emoji" not in p4)
+    PLAIN_SENDER_WORKSPACES.discard("zz-plain")
+    expect("付け替えを止めるワークスペースでは、表示名も絵も付け替えない", "username" not in p3 and "icon_emoji" not in p3)
+    for ws in ("work", ""):
+        WORKSPACE = ws
+        p4 = build_payload("C0TEST", "本文", "表示名", "memo", None)
+        WORKSPACE = keep
+        expect(f"仕事用・私用は表示名を付け替える（{ws or '私用'}）", p4.get("username") == "表示名")
     expect("リンクの展開をしない", p2.get("unfurl_links") is False)
     expect("番号リストを見つける", len(lint("見出し\n\n1. 一つ目\n2. 二つ目")) == 2)
     expect("①② と ・ は見逃す", lint("①一つ目\n\n②二つ目\n\n・三つ目") == [])
