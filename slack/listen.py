@@ -530,8 +530,10 @@ def channel_messages(bot: str, ch: str, oldest: float) -> list[dict]:
     return msgs
 
 
-def catch_up(bot: str, bot_user: str, bot_id: str, since: float, act: bool = True) -> list[tuple[str, dict]]:
-    """途切れていた間（since から）のメンションを履歴から拾い直す。act=False なら選ぶだけ（--catch-up-dry）。"""
+def catch_up(bot: str, bot_user: str, bot_id: str, since: float, act: bool = True,
+             until: float | None = None, quiet_if_none: bool = False) -> list[tuple[str, dict]]:
+    """途切れていた間（since から）のメンションを履歴から拾い直す。act=False なら選ぶだけ（--catch-up-dry）。
+    until を渡すと、それより新しい投稿は次の回に回す（つながっている受け口が先に受ける間を空ける・poll_loop）。"""
     oldest = max(since - 60, time.time() - CATCHUP_MAX_HOURS * 3600) if act else since
     cfg = load_routes()
     handled = load_handled()
@@ -539,6 +541,8 @@ def catch_up(bot: str, bot_user: str, bot_id: str, since: float, act: bool = Tru
     for ch in cfg.get("channels", {}):
         try:
             for m in pick_missed(ch, channel_messages(bot, ch, oldest), bot_user, bot_id, oldest, handled, claimed_ts(ch)):
+                if until is not None and float(m["ts"]) > until:
+                    continue
                 picked.append((ch, m))
                 if act:
                     late = dt.datetime.fromtimestamp(float(m["ts"])).strftime("%m/%d %H:%M")
@@ -548,9 +552,25 @@ def catch_up(bot: str, bot_user: str, bot_id: str, since: float, act: bool = Tru
             return picked
         except Exception as e:  # noqa: BLE001  1 つのチャンネルの失敗で止めない
             log(f"拾い直しの途中で落ちた（{ch}）: {e!r}")
-    if act:
+    if act and not (quiet_if_none and not picked):
         log(f"途切れ（{dt.datetime.fromtimestamp(since):%m/%d %H:%M:%S} から）の間のメンションを見直した: 拾い直し {len(picked)} 件")
     return picked
+
+
+def poll_loop(bot: str, bot_user: str, bot_id: str, every: int) -> None:
+    """対応表の poll_every（秒）ごとに履歴を見て、まだだれも受けていないメンションを拾う（catch_up と同じ判定）。
+    なぜ（2026-12-02 本人「先にスラックなおして」）: 同僚が投稿役の投稿の名前を押してメンションすると、宛先がボットの番号（<@B…>）になり、
+    Slack のアプリに message.channels・message.groups の受け取りを足すまで受け口に届かない（仕事用で 12/1 の 2 件・12/2 の 1 件が届かなかった）。
+    足したあとも二重には動かない（受けた記録・担当印・投稿役の 👀✅❌・同じスレッドの投稿役の後の書き込みで飛ばす）。"""
+    last = time.time()
+    while True:
+        time.sleep(every)
+        now = time.time()
+        try:
+            catch_up(bot, bot_user, bot_id, last - 120, act=True, until=now - 20, quiet_if_none=True)
+        except Exception as e:  # noqa: BLE001  見直しの失敗で受け口を止めない
+            log(f"{every} 秒ごとの見直しで落ちた: {e!r}")
+        last = now - 20
 
 
 # ---------------------------------------------------------------- Socket Mode
@@ -562,6 +582,9 @@ def serve(cfg: dict) -> None:
     app, bot = load_app_token(), post.load_token()
     me = post.api_call("auth.test", bot, {})
     bot_user, bot_id = me.get("user_id", ""), me.get("bot_id", "")     # 投稿役の U… と B…（@channel などを見分けるのに使う）
+    if int(cfg.get("poll_every") or 0) > 0:      # 対応表に書いたワークスペースだけ（仕事用・12/2）
+        threading.Thread(target=poll_loop, args=(bot, bot_user, bot_id, int(cfg["poll_every"])), name="poll", daemon=True).start()
+        log(f"{int(cfg['poll_every'])} 秒ごとに履歴を見直す（ボットの番号あてのメンションも拾う）")
     seen: list[str] = []
     backoff = 5
     abnormal = False                   # 前のつながりが、合図なしに切れたか（切れた間を拾い直す）
