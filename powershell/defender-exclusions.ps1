@@ -1,8 +1,8 @@
 # Defender の見張りから、開発用のフォルダだけを外す（本人が回す・管理者の確認が 1 回出る）
 #
-#   pwsh -File powershell\defender-exclusions.ps1            外す（前と後の CPU も測る・約 1 分）
-#   pwsh -File powershell\defender-exclusions.ps1 -Undo      元に戻す
-#   pwsh -File powershell\defender-exclusions.ps1 -Measure   測るだけ（何も変えない）
+#   pwsh -File powershell/defender-exclusions.ps1            外す（前と後の CPU も測る・約 1 分）
+#   pwsh -File powershell/defender-exclusions.ps1 -Undo      元に戻す
+#   pwsh -File powershell/defender-exclusions.ps1 -Measure   測るだけ（何も変えない）
 #
 # Defender そのものは止めない＝ダウンロード・メール・ブラウザ・ほかのフォルダの見張りは残る。
 # 外したフォルダの中の物は、リアルタイムでも定期の検査でも調べられなくなる（pip・npm で入れた物も含む）。

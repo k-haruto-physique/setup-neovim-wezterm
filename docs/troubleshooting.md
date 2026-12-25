@@ -1257,7 +1257,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 ### Defender
 
-- `pwsh -File powershell\defender-exclusions.ps1`（管理者の確認が 1 回出る＝本人が回す）。前と後の CPU を測り、`~/.claude/state/defender-last.txt` に残す。戻す時は `-Undo`、測るだけなら `-Measure`。
+- `pwsh -File powershell/defender-exclusions.ps1`（管理者の確認が 1 回出る＝本人が回す）。前と後の CPU を測り、`~/.claude/state/defender-last.txt` に残す。戻す時は `-Undo`、測るだけなら `-Measure`。
 - 外すのは、リポの置き場・Claude の一時フォルダ・`~/.claude` の 3 つだけ。Defender そのものは止めない（改ざん防止がオンなので、スクリプトからは止められない）。
 - 引き換え: この 3 つの中の物（pip・npm で入れた物、Claude がそこへ落とした物も）は、調べられなくなる。
 
