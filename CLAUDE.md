@@ -2,6 +2,22 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## エージェントを選ばない（2026-12-03 本人決定）
+
+決まりはこの CLAUDE.md に 1 本でまとめる（本人「基本的には１つにまとめる　claudemdをよめってかいておけばいい」）。Codex・Gemini などは、`AGENTS.md`・`GEMINI.md` からこの CLAUDE.md にたどり着く。文中の「Claude」は、作業しているエージェントに読み替える。
+
+Claude Code は 1 を自動で読む。ほかのエージェントは、作業の前に 1 を自分で開き、2〜4 は要る時に見る。
+
+1. 全リポ共通の決まり: `~/.claude/CLAUDE.md` と `~/.claude/rules/core-work.md`・`core-shared.md`・`core-cross.md`・`core-slack.md`
+2. 手順（skill）: `~/.claude/skills/<名前>/SKILL.md`。エージェントごとの写しは作らない
+3. Claude Code の hook でしか動かない物と、代わりにすること:
+   - `hi` の知らせ（`.claude/hooks/session-start-reminder.ps1`）→ 下の「セッション開始プロトコル」を自分で読む
+   - 起動時の 1 画面（状態板・印・受信箱）→ `python claude/session_brief.py` を自分で流す
+   - 会話の記憶の知らせ・返事を日本語に保つ hook・GitHub の見回りの知らせ → 区切りごとに控えを書く・日本語で返す・`python claude/github_watch.py show` を見る（中身は `claude/README.md`）
+4. Codex だけ違う所: `Codex/README.md`「Codex で読み替える所」
+
+新しく分かったことは memory だけに置かず、README か docs にも書く（エージェントを替えても残る）。
+
 ## CRITICAL: セッション開始プロトコル
 
 ユーザーが **`hi`** という単独メッセージでセッションを開始したら、最初の応答前に以下を**全て読む**:
@@ -89,7 +105,7 @@ Windows 11 上の Neovim + LazyVim + WezTerm 環境を symlink で dotfiles 管�
 - `docs/usage-log.md` — 使用量の従量換算ログ（**ローカル限定・gitignore**。`usage` 関数の出力を**手動でスナップショット追記**する方式＝関数はファイルに書かない。repo 公開のため非追跡）
 - `docs/cheatsheet.html` — 印刷用 1 枚（md が正本。PDF は陳腐化のため廃止・`*.pdf` は gitignore）
 - `docs/legacy-nvim/` — 旧 lazy.nvim 設定の参照保全
-- `AGENTS.md` — Codex 用の入口。本ファイルを正本として読ませ、Codex で違う点（statusline・config.toml・Remote Control のシム方式）だけを差分表で持つ。**運用ルールを変えたら本ファイル側を直す**
+- `AGENTS.md`・`GEMINI.md` — ほかのエージェント用の入口。本ファイルを指すだけ（決まりを書かない）。Codex だけ違う点（statusline・config.toml・Remote Control のシム方式）は `Codex/README.md`「Codex で読み替える所」
 
 > このドキュメント map が**全設定仕様の完全索引**。GO ゲート（`hi`）の auto-read は上記 1-8 の運用コアに絞り、それ以外（statusline-spec / profile / 各 docs）は本 map から必要時に参照する設計。
 

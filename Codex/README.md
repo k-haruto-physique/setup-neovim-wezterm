@@ -135,3 +135,29 @@ Claude Codeの対話セッションには、外から入力を差し込む公開
 - 送信元の検証に使える情報（実測）: Codexのサンドボックス内から書かれたファイルの所有者は `CodexSandboxOnline`。待機中の `ask-claude.ps1` のpwshは、Claudeから所有者・コマンドライン・親（`codex-command-runner` → 共有サーバー）を読める。
 
 検証: タスク再登録後Running、RPC connected、GUIを増やさないPTYでCLI起動→新規thread UUIDとモデル/effort/cwd/YOLO表示→切断時に同サーバーへのresume案内を確認。既存ステータスの回帰8件成功。共有サーバーのフックはTUIの環境変数を継承しないため、表示の紐付けはWezTermタイトルのthread UUIDとTUI PIDによる発見が担当する。
+
+## Codex で読み替える所（2026-12-25 に `AGENTS.md` から移した）
+
+決まりは `CLAUDE.md` に 1 本。Codex で動かす時に違う所だけをここに置く。下の表にある項目は、Codex 側の記述を優先する。
+
+| 項目 | Claude Code（CLAUDE.md の記述） | Codex での正本 |
+|---|---|---|
+| ステータス表示 | `claude/statusline.ps1` → `~/.claude/statusline.ps1` | Codex 内蔵 status line（セッションごとの値）＋ WezTerm のタブバー右（5h/7d 使用制限・`Codex/tabbar-status.ps1` をログオンタスクで常駐）。仕様 `Codex/statusline-spec.md`・`Codex/README.md` |
+| ユーザー設定 | `~/.claude/settings.json` | `~/.codex/config.toml`（正本スニペット `Codex/runtime.toml`・`Codex/statusline.toml`） |
+| Remote Control 自動接続 | `settings.json` の `remoteControlAtStartup: true` | **Codex に同等の設定キーは無い**。ログオンタスク `Codex Remote Control`（`Codex/remote-control.ps1`）が `ws://127.0.0.1:14567` に常駐し、`codex.exe` 隣の `codex.ps1` シム（`Codex/install-codex-shim.ps1`）が全 PowerShell 起動を `--remote` 経由にする。troubleshooting **#17・#22** |
+| `Ctrl+Shift+N` | 新規ウィンドウで claude | 新規ウィンドウで Codex（`Codex/start-codex.ps1`）。タブ 1 つでもタブバーに使用制限が出る |
+| 既知の地雷 | #12〜#16 | 加えて **#17〜#22・#26**（Remote Control の Windows 起動・409 競合・表示混線・context 値の差・スキル説明短縮・デスクトップ版の 409 再発で起動が止まる件） |
+
+### Codex 固有の注意
+
+- 「スマホから見えない」はまずプロセスの codex.exe コマンドラインに `--remote ws://127.0.0.1:14567` があるか確認。サーバー状態は RPC `remoteControl/status/read`（`Codex/remote-client.ps1`）の `connected` で判定し、`/readyz` の HTTP 200 を根拠にしない。
+- デスクトップアプリ側の Remote Control は OFF のまま（同一登録で 409 競合）。
+- Claude Code から `Codex/ask-codex.ps1` 経由でメッセージが届くことがある（スマホからの入力と同じ扱い）。**最後のメッセージだけが Claude に返る**ので、結論はターンの最後のメッセージにまとめる。
+- Codex から Claude Code に頼む時は `pwsh -NoProfile -File .\Codex\ask-claude.ps1 '<依頼>'`（Claude の返答が標準出力に出る。長文は `-MessageFile`）。相手の Claude セッションが `claude-listen.ps1` で待受中の時だけ届く（このリポジトリの Claude は `hi` で自動的に待受を始める）。待受中のセッションが無いと exit 1 になるので、ユーザーに「Claude に Codex 待受を頼んで」と伝える。別リポジトリの Claude へは `-Name <セッション名>` か `-ClaudePid`。送り先の候補が 2 つ以上あると、送らずに exit 6 になる（表示された一覧から `-ClaudePid` で指定し、分からなければユーザーに聞く）。
+- **自走ルール**:
+  - 会話を始めた側が進行役。続けて送る時は `-Conversation <id>` を付ける（id は最初の送信で標準エラーに出る）。
+  - Claude から届いた依頼（先頭が `[bridge conversation=...]`）に答えている間は、「Claude に相談して」等と明示的に頼まれた場合を除き、`ask-claude.ps1` で送り返さない。聞きたいことは最後のメッセージに書く。
+  - 上限は 1 会話 10 往復、全体で 30 分 20 回。超えると exit 4 なので、そこで止めてユーザーに報告する。
+  - 会話が終わったら、進行役が結論をユーザーに報告する。
+- 検証用に WezTerm のウィンドウ・タブを増やさない。表示系の確認は `%LOCALAPPDATA%\Temp\codex-status\account.json` と `wezterm cli list` / `get-text`（読み取りのみ）で行う。
+- コミット末尾の Co-Authored-By 行は、その時の実行環境の指定に従う（Anthropic のモデル名を流用しない）。
