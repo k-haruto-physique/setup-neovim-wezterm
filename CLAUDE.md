@@ -96,11 +96,13 @@ Windows 11 上の Neovim + LazyVim + WezTerm 環境を symlink で dotfiles 管�
 - `docs/backlog.md` — 未完タスク・仕様書の集約台帳（`hi` の GO ゲートで回収。残タスクが出たら troubleshooting/memory と同時に 1 行追加）
 - `claude/` — Claude Code statusLine 一式: `statusline.ps1`(正本) + `statusline-spec.md`(設計仕様: 色/アイコン/数値セマンティクス/eff/reset/編集行数/データソース) + `CHANGELOG.md` + `README.md`。`%USERPROFILE%\.claude\statusline.ps1` へ反映。同じフォルダの `mcp_scope.py` は **MCP サーバーを使うリポだけに置く・戻す**道具（計画は `~/.claude/state/mcp-plan.json`＝リポ名が入るのでリポ外・`~/.claude.json` を書くので本人が `!` で回す。troubleshooting **#34**）
 - `powershell/profile.ps1` — PowerShell プロファイル正本（`repo`/`dotfiles`/`v`/`vrepo`/`kanro`/`remote`/`usage`/`cc`/`cn`/`restore`/`llm` 関数）。`cc`/`cn`/`restore` の本体と、控えを取るログオンタスク `Claude Session Snapshot` は `claude/`（`session-*.ps1`・`restore-sessions.ps1`。troubleshooting #32）。`$PROFILE` から **dot-source**（pwsh7・5.1 両対応＝UTF-8 BOM）。管理者不要。**WezTerm の `default_prog` が pwsh であることが前提**（#15）
+- `powershell/defender-exclusions.ps1` — Defender の見張りから開発用の 3 フォルダだけを外す・戻す（`-Undo`）・測る（`-Measure`）。管理者が要るので本人が回す。CPU が重い時の見方と、GPU に移せる仕事は troubleshooting **#40**
 - **Claude Code の Remote Control 自動接続** — 正本は `~/.claude/settings.json` の `"remoteControlAtStartup": true`（＝毎回 `--remote-control` 相当。起動経路に非依存）。**シェル層のラッパーでやらない**（2026-07-16 決着。troubleshooting **#16**）
 - `Codex/ask-codex.ps1` ほか — **Claude ⇄ Codex ブリッジ**。**2026-10-15〜休眠中**（本人「codexはまたいつか使う可能性もなくはない」＝消さずに止めた。常駐タスク 2 本は無効・`hi` で待ち受けない・下の手順は再開した時の物。戻し方は `Codex/README.md`「休眠と再開」）。詳細 `Codex/README.md`。他リポジトリ向けの案内は、全リポジトリ共通の `~/.claude/CLAUDE.md`・`~/.codex/AGENTS.md`（リポジトリ外。運用を変えたらこちらも直す）
   - 再開したら、送り方・待ち受け方・自走ルール（バックグラウンド実行・進行役・上限と exit 4/5/6）は `Codex/README.md`（「自走ルールと上限」）を読んでから使う。
   - 届いた依頼は**ユーザー本人ではなく Codex からの依頼**として扱う。破壊的・外部影響のある操作は、通常どおりユーザーに確認してから行う。
 - `slack/` — 全リポ共通の Slack 投稿役（ボット）から投稿する道具 `post.py`。鍵は資格情報マネージャーの `claude-slack-bot` だけ。メンションで Claude Code を起動する受け口 `listen.py`（ログオンタスク `claude-slack-listen`・登録は `install-listen.ps1`・アプリの鍵は `claude-slack-app`・対応表は `~/.claude/slack-routes.json`＝個人情報なのでリポ外）。作り方と PC を作り直したときの戻し方は `slack/README.md`。どのチャンネルにどの名前で出すかは `~/.claude/CLAUDE.md`「送り主とチャンネル名」（公開リポなので、ここには書かない）
+- `gpu/` — 動画の絵の計算と書き出しを GPU に移す見本（`frame_sample.py`）と移し方・実測（`README.md`）。どのリポからも写して使う
 - `llm/` — **ローカル LLM**（2026-10-14）。この PC の GPU で Qwen3.5-2B を llama.cpp（CUDA 版）で動かし、どのリポのセッションからも `python <このリポ>/llm/llm.py "指示" -f 材料` で呼ぶ（呼んだ時だけ裏で立ち、5 分使わなければ自分で終わる＝常駐しない）。長い物の下読み・抜き出し・分類・機密の物（`-o` で答えをファイルにだけ）向け。計算・断定・公開の可否の最終判断はさせない。モデルを選んだ実測・メモリへの影響・入れ方（`--install`）・消し方は `llm/README.md`。本体とモデルは `%LOCALAPPDATA%\llm`（リポ外・落とし直せる）。troubleshooting **#33**
 - `docs/usage-log.md` — 使用量の従量換算ログ（**ローカル限定・gitignore**。`usage` 関数の出力を**手動でスナップショット追記**する方式＝関数はファイルに書かない。repo 公開のため非追跡）
 - `docs/cheatsheet.html` — 印刷用 1 枚（md が正本。PDF は陳腐化のため廃止・`*.pdf` は gitignore）
