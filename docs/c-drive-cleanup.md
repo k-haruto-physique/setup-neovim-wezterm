@@ -9,7 +9,7 @@ C: の空きが 8.9GB まで減ったので掃除した（本人「ストレー�
 | ゲーム（Steam） | 約 160GB | 遊んでいない物を消した（本人の OK） |
 | 動画の作業フォルダ・作業中の素材の写し | 約 120GB | 古い版（`v1`〜 の最新以外）だけ消した。撮影の元の動画の多くは、もう外付けの SSD にしか無い（C: の `Videos\<日付>_…` は SSD へのジャンクション）。C: に実物があるのは作業中の物だけ＝残した |
 | `%LOCALAPPDATA%\Temp\claude` | 54GB | **Claude Code の裏の作業のログ（`tasks\*.output`）が 1 本 5GB まで膨らむ**。終わったセッションのフォルダと、24 時間書かれていない `.output` を消した |
-| ページファイル | 30GB | 自動から 8〜16GB に固定（下） |
+| ページファイル | 30GB | 自動から 8〜16GB に固定（12/24 に上限だけ 32GB へ上げた・下） |
 | `~/.claude/projects` の会話の記録 | 20GB | 14 日より前の `.jsonl` を消した（memory は残す） |
 | NVIDIA app の更新の一時物 | 13GB | `ota-artifacts\*\post-processing` を消した |
 | 休止状態のファイル | 6.3GB | 休止状態を切った（下） |
@@ -22,10 +22,10 @@ C: の空きが 8.9GB まで減ったので掃除した（本人「ストレー�
 | 設定 | 今 | 戻す |
 |---|---|---|
 | 休止状態（高速スタートアップも止まる） | 切った（`powercfg /h off`） | `powercfg /h on` |
-| ページファイル | C: に 8192〜16384MB の固定（この起動での最大の使用は 9.2GB だった） | 自動に戻す: `Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$true}` → 再起動 |
+| ページファイル | C: に 8192〜32768MB（始めは 8GB・要る分だけ自動で広がる）。11/11 は上限 16384 だった。メモリが足りず、本人が 12/24 に上限を 32768 へ上げた。上限まで広がると C: の空きを使う（12/25 14 時は 17.8GB まで広がっていて、あと約 15GB） | 11/11 の形へ: `Get-CimInstance Win32_PageFileSetting \| Set-CimInstance -Property @{InitialSize=8192;MaximumSize=16384}` → 再起動。自動に戻す: `Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$true}` → 再起動 |
 | 復元ポイントの置き場 | 上限 10GB（`vssadmin resize shadowstorage /for=C: /on=C: /maxsize=10GB`） | 上限を外す: `vssadmin resize shadowstorage /for=C: /on=C: /maxsize=UNBOUNDED`（または 5% などに） |
 
-メモリが足りずに「仮想メモリが不足」と出るようになったら、まずページファイルの上限（16384）を上げる。
+メモリが足りずに「仮想メモリが不足」と出るようになったら、まずページファイルの上限（今は 32768）と C: の空きを見る。Windows の「空き」（`Win32_OperatingSystem` の `FreeVirtualMemory`）は今の大きさの分だけで、これから広がる分を含まない＝本当の残りは「空き＋（上限−今の大きさ）」。
 
 ## 消したアプリと入れ直し方（2026-11-24・本人「いらないのではないか」）
 

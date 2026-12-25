@@ -749,7 +749,7 @@ codex app-server --remote-control --listen ws://127.0.0.1:14567
 
 - Windows で日本語を出力する pwsh フックは、**JSON を EscapeNonAscii にする**か、スクリプトの冒頭で `[Console]::OutputEncoding = [Text.Encoding]::UTF8` にする。
 - 同じ /doctor で見つかった他リポジトリのフック問題 2 件は、各セッションに依頼済み。
-  - sendai-waterworks-bureau: `args` で相対パス `.claude/hooks/hi-gate.ps1` を渡しているため、作業フォルダがリポジトリ直下でないと exit 64 になる。`${CLAUDE_PROJECT_DIR}` を使う形への修正を依頼。→ **2026-09-15 修正済（sendai `1c5d915`・本人承認）**。リポジトリ外から実行して、旧形式の再現・新形式の exit 0・挨拶以外で沈黙を確認済み。常に失敗していたのではなく、作業フォルダ依存だった（リポジトリ直下で起動したセッションでは発火していた）。
+  - 仕事のリポの 1 つ: `args` で相対パス `.claude/hooks/hi-gate.ps1` を渡しているため、作業フォルダがリポジトリ直下でないと exit 64 になる。`${CLAUDE_PROJECT_DIR}` を使う形への修正を依頼。→ **2026-09-15 修正済（`1c5d915`・本人承認）**。リポジトリ外から実行して、旧形式の再現・新形式の exit 0・挨拶以外で沈黙を確認済み。常に失敗していたのではなく、作業フォルダ依存だった（リポジトリ直下で起動したセッションでは発火していた）。
   - Instagram-project-v2: `norm_sweep.py` が単独 1.7 秒のところ、SessionStart の 8 本同時実行で 5〜11 秒かかり、compact のたびに走っている。matcher "startup" 化などを依頼。
 
 ## 25. コピーモードにすると背景（透過・backdrop）が点滅して消える（2026-09-15）
@@ -1129,6 +1129,8 @@ irm https://antigravity.google/cli/install.ps1 | iex
 |---|---|---|
 | MCP の置き場 | `claude/mcp_scope.py --apply` で、全リポ共通から外し、使うリポの登録（`projects[<パス>].mcpServers`＝`claude mcp add -s local` と同じ所）へ移した。どのサーバーをどのリポに置くかは、各リポのセッションに取ったアンケートの答えと、過去 30 日の会話の記録で呼んだ回数で決め、計画は `~/.claude/state/mcp-plan.json`（リポの名前が入るので公開リポに置かない）。使っていない物は消さず、持ち主のリポに「止めた状態」（`disabledMcpServers`）で置いた | `python claude/mcp_scope.py --revert`（移した記録 `~/.claude/state/mcp-scope-applied.json` を見て全リポ共通に戻す。前から止めてあった印は残す）。当てる前の `~/.claude.json` は、`--apply` が同じ所に `.claude.json.bak-mcpscope-<日付>` として控える |
 | あるリポで MCP が要る | そのリポで `/mcp` から入れる（止めた状態で置いた物）か、計画に足して `--apply` | — |
+| 別のリポにもう置いてある物を、もう1つのリポに足す | 全リポ共通に無いので `--apply` は使えない。持ち主のリポの定義を、足すリポの `projects[<パス>].mcpServers` へそのまま写す小さなスクリプトを本人が `!` で回し、計画の `enable` にも1行足す（2026-11-08・LINE を読む道具を私用のリポ1つへ） | そのリポで `/mcp` から止めるか、`~/.claude.json` の `projects[<パス>].mcpServers` からその名前を消して、計画の行も消す。書く前の `~/.claude.json` は同じ所に `.claude.json.bak.addline.<日時>` として控えてある |
+| あるリポだけ claude.ai の接続を止める | 2026-12-14 の `/doctor` で、仕事のリポ 1 つの `disabledMcpServers`（`~/.claude.json` のそのリポの欄）に claude.ai の接続 4 つ（Notion・Claude Docs・Google Drive・Google Sheets）を足した。ほかのリポは変わらない | そのリポで `/mcp` から入れ直すか、同じ欄からその 4 つを消す。足した名前の記録は `~/.claude/state/doctor-mcp-disabled-20261214.json`、変える前の控えは `~/.claude.json.bak-doctor-20261214` |
 | デスクトップアプリ | 起動していた物を終わらせ、設定 → アプリ → スタートアップ の「ChatGPT」をオフ（本人） | スタートアップをオンに戻し、スタート メニューから開く |
 
 - 当てるのは `~/.claude.json`（Claude Code 自身の設定）を書き換えるので、Claude の自動モードは止める（Self-Modification）。本人がプロンプトで `! python claude/mcp_scope.py --apply` と打つ。
@@ -1191,3 +1193,39 @@ irm https://antigravity.google/cli/install.ps1 | iex
 ### 教訓
 
 - 全体の既定を変えても、リポの local に古い `defaultMode` があると効かない。既定のモードを変えたら `*/.claude/settings*.json` を `defaultMode` で grep する。
+
+## 37. Slack の受け口が 👀 だけ付けて、20 分以上返事をしない → 待ち・長引きの一言を返す（2026-12-25）
+
+### 症状
+
+- 2026-12-24、短い返信 2 通に 👀 だけが付いて、返事が来なかった。本人 16:01「スラック既読だけついてんだけど」。
+
+### 原因（記録で測った）
+
+| 依頼 | 受けた | 始まった | 終わった | 中身 |
+|---|---|---|---|---|
+| 1 通目 | 15:50 | 15:51 | 16:28（37 分） | 作業そのものが長引いた（ファイルを書く道具 5 回で 24 分・日本語監査 3 回で 12 分） |
+| 2 通目 | 15:53 | 16:28 | 16:39（11 分） | 同じリポの 1 通目が終わるのを 35 分待った。監査 3 回で 4 分 |
+
+- 受け口はリポごとに 1 件ずつ処理する（同じリポを 2 つの Claude が同時に書き換えないため）。待っている間も、長引いている間も、何も書かない作りだった。
+- 道具が遅かったのは、同じ時刻に PC のメモリが詰まっていたためとみられる（未確認）。
+
+### 対処
+
+- 前の依頼が残っていれば、受けた時点で「前の依頼が ○ 件残っている」と返す。1 件が 5 分より長引いたら「まだ作業中です」と 1 回だけ書く。1 件ずつ処理する作りは変えない。
+- あわせて、返事の先頭のメンションを受け口が付けるようにした（仕事用の返事に、私用の番号が付いていた）。`slack/README.md`「メンションで動かす」。
+- 確かめ: `python slack/listen.py --self-test`（待ち・長引き・返事が 1 回ずつ、返事の後に「作業中」が出ない）。
+
+## 38. 「会話の記憶が約 81 万トークン」と多すぎる知らせが出る → 割合の分母が窓の大きさと違った（2026-12-25）
+
+- **症状**: `/clear` の直後から「約 25 万」と鳴り、道具を数回使うたびに 10 万ずつ増えた。
+- **原因**: Claude Code が statusLine に渡す `used_percentage` の分母は、`context_window_size`（100 万）ではなく約 40 万だった（実測: 実数 32.2 万で 80%・17.8 万で 44%）。知らせの道具は、割合に 100 万を掛けていた。
+- **対処**: `statusline.ps1` が、実数（`current_usage`）から割合を作り直して控えに書く。経緯は `claude/CHANGELOG.md`。画面の `ctx:80%/1M` は Claude Code の値のまま＝「100 万のうち 80%」とは読まない。
+- **見分け方**: 会話の記録（`~/.claude/projects/…/<会話 ID>.jsonl`）の最後の `usage` で、`input_tokens`＋`cache_read_input_tokens`＋`cache_creation_input_tokens` を足した物が実数。
+
+## 39. `python`・`py` が急に Permission denied になる（2026-12-25・記録だけ）
+
+- **症状**: 13:13〜13:19 の間、`WindowsApps` の別名の `python`・`py` が Permission denied になった（全リポの hook と定期の自動実行が止まる）。`%LOCALAPPDATA%\Python\bin\python.exe` を直に呼ぶと動いた。
+- **経過**: 設定を変えずに、自然に戻った。その時は CPU 88%・コミットの空き 2.8GB で、負荷が原因かは未確認。
+- **また起きたら**: 設定 → アプリ → アプリ実行エイリアス で `python` を切る（PATH の次の入口に落ちることは確かめてある）。戻す時は同じ画面でオンにする。
+- **別件（同じ日）**: `LOCALAPPDATA` を替えて `python` を動かすと、Python の管理の道具が一時フォルダに別の版（3.15）を入れ、Windows の登録もその版に書き換わった。`py install --refresh` で 3.14 に戻した。**`LOCALAPPDATA`・`USERPROFILE` を替えた試しに、別名の `python` を使わない**（実体の `python.exe` を直に呼ぶ）。
