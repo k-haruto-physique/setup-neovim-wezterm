@@ -26,7 +26,7 @@ PATHS = {"cpu": r"\Processor Information(_Total)\% Processor Utility", "busy": r
          "clock": r"\Processor Information(_Total)\% Processor Performance", "free": r"\Memory\Available MBytes",
          "commit": r"\Memory\Committed Bytes", "limit": r"\Memory\Commit Limit", "paging": r"\Memory\Pages Input/sec",
          "idle": r"\PhysicalDisk(_Total)\% Idle Time", "gpu": r"\GPU Engine(*)\Utilization Percentage", "vram": r"\GPU Adapter Memory(*)\Dedicated Usage",
-         "proc": r"\Process(*)\% Processor Time"}
+         "proc": r"\Process(*)\% Processor Time", "ws": r"\Process(*)\Working Set - Private", "pb": r"\Process(*)\Private Bytes"}
 
 
 class Value(ctypes.Structure):
@@ -78,11 +78,18 @@ def sample(p: Pdh) -> dict:
     for name, v in p.many("proc"):
         if name not in ("_Total", "Idle"):
             top[re.sub(r"#\d+$", "", name)] += v / os.cpu_count()
+    mem = {}
+    for k in ("ws", "pb"):
+        g = collections.Counter()
+        for name, v in p.many(k):
+            if name not in ("_Total", "Idle"):
+                g[re.sub(r"#\d+$", "", name)] += v / 2**30
+        mem[k] = {n: round(v, 2) for n, v in g.most_common(12) if v >= .1}
     num = lambda v, d=1: None if v is None else round(v, d)
     return {"t": int(time.time()), "cpu": num(r["cpu"]), "busy": num(r["busy"]), "clock": num(r["clock"]), "free": num((r["free"] or 0) / 1024),
             "commit": num((r["commit"] or 0) / 2**30), "limit": num((r["limit"] or 0) / 2**30), "paging": num(r["paging"], 0),
             "disk": num(100 - (r["idle"] if r["idle"] is not None else 100)), "gpu": num(max(eng.values(), default=0)),
-            "vram": num(max((v for _, v in p.many("vram")), default=0) / 2**30, 2), "top": {k: round(v, 1) for k, v in top.most_common(8) if v >= .3}}
+            "vram": num(max((v for _, v in p.many("vram")), default=0) / 2**30, 2), "top": {k: round(v, 1) for k, v in top.most_common(8) if v >= .3}, **mem}
 
 
 def run(hours: float) -> int:
@@ -129,6 +136,14 @@ def report(minutes: float) -> int:
     for x in r:
         top.update(x["top"])
     print("  使っていた物（平均）: " + "・".join(f"{k} {v / len(r):.1f}%" for k, v in top.most_common(8)))
+    m = [x for x in r if "ws" in x]
+    low = sorted(m, key=lambda x: x["free"])[:max(1, len(m) // 10)]
+    for rows_, k, name in ((m, "ws", "実メモリを持っていた物（平均）"), (low, "ws", "空きがいちばん少なかった 1 割の時"), (m, "pb", "確保していた物（平均・ページファイルの分も）")):
+        g = collections.Counter()
+        for x in rows_:
+            g.update(x[k])
+        if rows_:
+            print(f"  {name}: " + "・".join(f"{n} {v / len(rows_):.2f}GB" for n, v in g.most_common(9)))
     return 0
 
 
