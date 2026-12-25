@@ -101,6 +101,7 @@ DEAD_AFTER = 70                       # 秒。Slack から何も届かなけれ�
 CATCHUP_GAP = 30                      # 秒。これより長く途切れたら、その間のメンションを履歴から拾い直す
 CATCHUP_MAX_HOURS = 12                # これより古いメンションは拾い直さない（古い依頼が急に動き出さないように）
 DONE_MARKS = {"eyes", "white_check_mark", "x"}   # 投稿役がこれを付けた投稿は、受け口が受けた物
+SLOW_NOTE_AFTER = 5 * 60              # 秒。1 件がこれより長引いたら、スレッドに 1 回だけ「まだ作業中」と書く（👀 だけで黙らない）
 HANDLE_LOCK = threading.Lock()        # 拾い直し（別スレッド）とふだんの受け取りが同時に同じ件を受けないように
 
 
@@ -228,6 +229,17 @@ MENTION_RE = re.compile(r"<@[A-Z0-9]+>|<!(?:channel|here|everyone)(?:\|[^>]*)?>"
 BROADCAST_RE = re.compile(r"<!(?:channel|here|everyone)(?:\|[^>]*)?>")
 
 
+LEAD_MENTIONS_RE = re.compile(r"^(?:\s*<@[A-Z0-9]+(?:\|[^>]*)?>)+\s*")
+
+
+def with_mention(cfg: dict, user: str, body: str) -> str:
+    """返事の先頭のメンションを、受け口がそろえる＝本人（ワークスペースごとの owner）。依頼した人が本人でなければ、その人も並べる。
+    Claude が書いた先頭のメンションは外す（私用と仕事用で本人の番号が違い、取り違えた・2026-12-02）。"""
+    own = owner_of(cfg)
+    ids = [own] if user in ("", own) else [user, own]
+    return " ".join(f"<@{i}>" for i in ids) + "\n\n" + LEAD_MENTIONS_RE.sub("", body or "").strip()
+
+
 def clean_text(text: str) -> str:
     return MENTION_RE.sub("", text or "").strip()
 
@@ -244,6 +256,11 @@ def is_call(ev: dict, bot_user: str, bot_id: str) -> bool:
     if bot_user and f"<@{bot_user}>" in text:
         return False
     return bool(BROADCAST_RE.search(text)) or bool(bot_id and f"<@{bot_id}>" in text)
+
+
+QUEUED_NOTE = "受け付けました。前の依頼が {n} 件残っているので、終わりしだい取りかかります。"
+SLOW_NOTE = "まだ作業中です。終わったら、このスレッドに返事を書きます。"
+NOTE_RE = re.compile(re.escape(QUEUED_NOTE).replace(re.escape("{n}"), r"\d+") + "|" + re.escape(SLOW_NOTE))
 
 
 def owner_of(cfg: dict) -> str:
@@ -278,6 +295,7 @@ def build_prompt(route: dict, channel: str, thread_ts: str, text: str, work: boo
         "やり方:",
         "① このリポの CLAUDE.md と決まりに従って、依頼を処理する。作業の前に git status を見て、ほかのセッションが作業中の未コミットの変更には触れない。",
         "② あなたの最後の返答は、そのまま投稿役の名前で上のスレッドに貼られる。Slack に自分で投稿しない（二重になる）。",
+        "   先頭のメンションは受け口が付ける＝返答には書かない（core-slack 8 の分はこれで済む）。",
         "   返答は Slack 向けに短く：結論を先に・段落の間は空行・番号は「①②」か「・」（「1.」は使わない）・表は使わない。",
         "③ リポを書き換えたら、そのリポの決まりどおり commit と push まで行い、返答に何を直したかを 1〜3 行で書く。",
         "④ 本人の判断が要るとき、壊すと戻せない操作や外への送信（メール・LINE・カレンダーの共有・お金・削除など）が要るときは、実行せずに返答で聞く。",
@@ -318,6 +336,8 @@ class Worker:
 
     def __init__(self, repo: str):
         self.q: queue.Queue = queue.Queue()
+        self.pending = 0                   # 作業中の 1 件も含めた、終わっていない件数
+        self.lock = threading.Lock()
         threading.Thread(target=self.loop, name=f"worker:{repo}", daemon=True).start()
 
     def loop(self) -> None:
@@ -327,6 +347,17 @@ class Worker:
                 job()
             except Exception as e:  # noqa: BLE001  1 件の失敗で受け口ごと止めない
                 log(f"仕事の途中で落ちた: {e!r}")
+            finally:
+                with self.lock:
+                    self.pending -= 1
+
+    def put(self, job) -> int:
+        """並べて、前に残っている件数を返す（0 ならすぐ始まる）。"""
+        with self.lock:
+            ahead = self.pending
+            self.pending += 1
+        self.q.put(job)
+        return ahead
 
 
 WORKERS: dict[str, Worker] = {}
@@ -378,7 +409,8 @@ def _handle_mention(cfg: dict, bot: str, ev: dict, late: str, quiet: bool) -> No
     route = cfg.get("channels", {}).get(channel)
     if not route:
         log(f"対応表に無いチャンネル {channel} のメンション")
-        reply(bot, channel, thread_ts, f"このチャンネルは、まだ受け口の対応表にありません（{ROUTES} に足すと動きます）。", cfg.get("default_name", DEFAULT_NAME))
+        reply(bot, channel, thread_ts, with_mention(cfg, user, f"このチャンネルは、まだ受け口の対応表にありません（{ROUTES} に足すと動きます）。"),
+              cfg.get("default_name", DEFAULT_NAME))
         return
     text = clean_text(ev.get("text", ""))
     # 返事の担当印＝親の投稿（スレッドならその親・直下ならこのメッセージ）で取る。PC のセッションが先に取っていれば動かない
@@ -392,7 +424,8 @@ def _handle_mention(cfg: dict, bot: str, ev: dict, late: str, quiet: bool) -> No
         if not ok:
             log(f"担当印あり＝動かない {route.get('label', channel)} ts={ts}（{rec.get('who')} が {rec.get('since', '')[11:16]} から）")
             if not quiet:
-                reply(bot, channel, thread_ts, f"PC のセッション（{rec.get('who')}）がこの件を進めているので、受け口は動きません。そちらで受けます。",
+                reply(bot, channel, thread_ts,
+                      with_mention(cfg, user, f"PC のセッション（{rec.get('who')}）がこの件を進めているので、受け口は動きません。そちらで受けます。"),
                       route.get("name", DEFAULT_NAME))
             return
     mark_handled(channel, ts)
@@ -406,25 +439,43 @@ def _handle_mention(cfg: dict, bot: str, ev: dict, late: str, quiet: bool) -> No
             except Exception as e:  # noqa: BLE001
                 log(f"担当印の終わりを書けなかった: {e!r}")
 
+    def say(text: str) -> None:
+        """途中の一言（待ち・長引き）。貼れなくても仕事は止めない。"""
+        try:
+            reply(bot, channel, thread_ts, with_mention(cfg, user, text), route.get("name", DEFAULT_NAME))
+        except Exception as e:  # noqa: BLE001
+            log(f"途中の一言を貼れなかった: {e!r}")
+
     def job() -> None:
+        slow = threading.Timer(SLOW_NOTE_AFTER, say, [SLOW_NOTE])
+        slow.daemon = True
+        slow.start()
         try:
             work = in_work_hours(cfg)
             cmd = claude_cmd(build_prompt(route, channel, thread_ts, text, work, who, is_owner, late), work)
             t0 = time.time()
             code, out = run_claude(cmd, route["repo"])
+            slow.cancel()                  # 返事の後に「まだ作業中」が出ないように
             log(f"終わった {route.get('label', channel)} exit={code} {time.time() - t0:.0f}秒 返事{len(out)}字")
             body = out or "（返事が空でした。PC の記録を見てください。）"
             if code != 0:
                 body = f":x: うまく終わりませんでした（exit={code}）。\n\n{body}"
-            reply(bot, channel, thread_ts, body, route.get("name", DEFAULT_NAME))
+            reply(bot, channel, thread_ts, with_mention(cfg, user, body), route.get("name", DEFAULT_NAME))
             react(bot, channel, ts, "eyes", remove=True)
             react(bot, channel, ts, "white_check_mark" if code == 0 else "x")
             finish("done" if code == 0 else "failed", f"exit={code}")
         except Exception as e:
             finish("failed", f"受け口の途中で落ちた: {e!r}"[:200])
             raise
+        finally:
+            slow.cancel()
 
-    WORKERS.setdefault(route["repo"], Worker(route["repo"])).q.put(job)
+    if route["repo"] not in WORKERS:
+        WORKERS[route["repo"]] = Worker(route["repo"])
+    ahead = WORKERS[route["repo"]].put(job)
+    if ahead:
+        log(f"前に {ahead} 件ある＝待ちの一言を返す ts={ts}")
+        threading.Thread(target=say, args=(QUEUED_NOTE.format(n=ahead),), name="queued-note", daemon=True).start()
 
 
 # ---------------------------------------------------------------- 取りこぼしの拾い直し
@@ -468,7 +519,7 @@ def pick_missed(ch: str, msgs: list[dict], bot_user: str, bot_id: str, oldest: f
     同じスレッドで、そのメンションより後に投稿役が書いている（PC のセッションが post.py で返した）。"""
     bot_last: dict[str, float] = {}
     for m in msgs:
-        if bot_id and m.get("bot_id") == bot_id:
+        if bot_id and m.get("bot_id") == bot_id and not NOTE_RE.search(m.get("text") or ""):   # 待ち・長引きの一言は返事に数えない
             th = m.get("thread_ts") or m["ts"]
             bot_last[th] = max(bot_last.get(th, 0.0), float(m["ts"]))
     out, seen = [], set()
@@ -693,6 +744,49 @@ def check() -> int:
     return 0 if ok else 1
 
 
+def _self_test_queue() -> None:
+    """Slack にも claude にもつながず、待ちの一言・長引きの一言・返事が 1 回ずつ正しい順で出るかを見る。"""
+    global STATE, LOG, SLOW_NOTE_AFTER, claims
+    import tempfile
+    g = globals()
+    keep = {k: g[k] for k in ("STATE", "LOG", "SLOW_NOTE_AFTER", "claims", "reply", "react", "run_claude")}
+    said: list[tuple[str, str]] = []
+    gates = {"1.0": threading.Event(), "2.0": threading.Event()}
+    order = iter(["1.0", "2.0"])
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            STATE, LOG, SLOW_NOTE_AFTER, claims = Path(tmp), Path(tmp) / "t.log", 0.3, None
+            g["reply"] = lambda _t, _c, th, text, _n: said.append((th, text)) or []
+            g["react"] = lambda *_a, **_k: None
+
+            def fake(_cmd, _repo):
+                gates[next(order)].wait(10)
+                return 0, "<@UWRONG>\n\nできた"
+            g["run_claude"] = fake
+            cfg = {"allow_users": ["U1"], "channels": {"C1": {"label": "t", "repo": tmp, "name": "n"}}}
+            for ts in ("1.0", "2.0"):
+                handle_mention(cfg, "tok", {"user": "U1", "channel": "C1", "ts": ts, "text": "<@UBOT> 直して"})
+
+            def wait_for(cond) -> bool:
+                end = time.time() + 8
+                while time.time() < end and not cond():
+                    time.sleep(0.02)
+                return cond()
+            head = "<@U1>\n\n"
+            assert wait_for(lambda: ("2.0", head + QUEUED_NOTE.format(n=1)) in said), said      # 2 件目はすぐ待ちの一言
+            assert wait_for(lambda: ("1.0", head + SLOW_NOTE) in said), said                    # 1 件目は長引いたら一言
+            gates["1.0"].set()
+            assert wait_for(lambda: ("1.0", head + "できた") in said), said
+            gates["2.0"].set()                                                                  # 2 件目はすぐ終わる
+            assert wait_for(lambda: ("2.0", head + "できた") in said), said
+            time.sleep(0.5)                                                                     # 返事の後に「まだ作業中」が出ない
+            assert said[-1] == ("2.0", head + "できた") and len(said) == 4, said
+            assert wait_for(lambda: WORKERS[tmp].pending == 0)
+            WORKERS.pop(tmp, None)
+    finally:
+        g.update(keep)
+
+
 def self_test() -> int:
     assert clean_text("<@U0XXXXXXXXX> 直して") == "直して"
     assert clean_text("<!channel> 公開したよ") == "公開したよ" and clean_text("<!here|here> 見て") == "見て"
@@ -722,6 +816,11 @@ def self_test() -> int:
     rc = {"allow_users": ["U1", "U2"], "user_channels": {"U2": ["C1"]}}
     assert may_run(rc, "U1", "C9") and may_run(rc, "U2", "C1")
     assert not may_run(rc, "U2", "C9") and not may_run(rc, "U3", "C1")
+    assert with_mention(rc, "U1", "できた") == "<@U1>\n\nできた"
+    assert with_mention(rc, "U1", "<@UOTHER>\n\nできた") == "<@U1>\n\nできた"                 # 取り違えた番号は外す
+    assert with_mention(rc, "U2", "<@U1> <@U2> できた <@U3> にも") == "<@U2> <@U1>\n\nできた <@U3> にも"   # 文の中のメンションは残す
+    assert with_mention(dict(rc, owner="UOWN"), "UOWN", "x") == "<@UOWN>\n\nx"
+    _self_test_queue()
     late = build_prompt({"label": "f", "name": "n"}, "C1", "1.2", "直して", False, late="10/14 19:08")
     assert "10/14 19:08 に届いた物" in late and "拾い直した" not in p
     u = {"user": "U1", "type": "message"}
@@ -736,9 +835,12 @@ def self_test() -> int:
         dict(u, ts="700.0", text="<!channel> 公開した"),                            # @channel も拾う
         dict(u, ts="800.0", text="<@UBOT> 記録あり"),
         dict(u, ts="200.0", text="<@UBOT> 落ちた"),                                 # 親と返事で 2 回出ても 1 回
+        dict(u, ts="910.0", text="<@UBOT> 待ちの一言の前に落ちた", thread_ts="900.0"),   # 拾う（下の 2 つは返事ではない）
+        {"ts": "911.0", "bot_id": "BBOT", "thread_ts": "900.0", "text": "<@U1>\n\n" + QUEUED_NOTE.format(n=2)},
+        {"ts": "912.0", "bot_id": "BBOT", "thread_ts": "900.0", "text": "<@U1>\n\n" + SLOW_NOTE},
     ]
     got = [m["ts"] for m in pick_missed("C1", msgs, "UBOT", "BBOT", 150.0, {"C1:800.0": 1.0}, {"400.0"})]
-    assert got == ["200.0", "700.0"], got
+    assert got == ["200.0", "700.0", "910.0"], got
     set_workspace("work")
     assert APP_CRED == "claude-slack-app-work" and post.CRED_TARGET == "claude-slack-bot-work"
     assert ROUTES.name == "slack-routes-work.json" and LOCK_PORT != 47321
