@@ -3,7 +3,7 @@
 セッション開始（`hi`）時に**必ず読む**未完タスク・仕様書の単一台帳。
 troubleshooting / memory に「残タスク」が散らばるのを防ぐ集約点。**完了したら CLOSED へ落とし、起点ファイル（#番号 / memory）にも反映**する。
 
-最終更新: 2026-09-29（Claude ペインのコピー不調＝WezTerm 上流バグと確定・`Ctrl+Shift+Y` 追加・B18 実機確認で CLOSED。**OPEN 2 件**＝B16 実機確認・B17 旧 4 段機構の物理削除）。2026-10-01: **B19（PC が壊れても立て直せるように）を追加し、同日 README に復旧の入口を足して CLOSED＝OPEN 2 件**。同日、B16 実機確認・B17 旧 4 段の削除も CLOSED＝**OPEN 0 件**。同日夜 B20（Slack のメンションの受け口）を追加し、稼働を確かめて CLOSED＝**OPEN 0 件**。⑦ ブランチ名は W7 へ。2026-10-05: **B21（Gemini CLI が個人向け終了で止まった → Antigravity CLI へ移る）を追加し、同日 `agy` の導入・ログイン・画像の相談まで確かめて CLOSED＝OPEN 0 件**。2026-10-14: **B22（Windows Update の再起動とセッションの開き直し）を追加＝OPEN 1 件**。同日夜 **B23（メモリ不足とローカル LLM）を追加＝OPEN 2 件**。10/15 **B24（受け口の拾い直しの権限）を追加＝OPEN 3 件**。10/19 **B24 を CLOSED＝OPEN 2 件**。10/20 W1・W5 を更新（statusline の eff に ultracode のオンオフを出す・OPEN は 2 件のまま）。2026-12-25: **B23 を CLOSED・B22 は W8 へ・受信箱から B25〜B28 を追加＝OPEN 4 件（どれも本人の一言待ち）**。
+最終更新: 2026-09-29（Claude ペインのコピー不調＝WezTerm 上流バグと確定・`Ctrl+Shift+Y` 追加・B18 実機確認で CLOSED。**OPEN 2 件**＝B16 実機確認・B17 旧 4 段機構の物理削除）。2026-10-01: **B19（PC が壊れても立て直せるように）を追加し、同日 README に復旧の入口を足して CLOSED＝OPEN 2 件**。同日、B16 実機確認・B17 旧 4 段の削除も CLOSED＝**OPEN 0 件**。同日夜 B20（Slack のメンションの受け口）を追加し、稼働を確かめて CLOSED＝**OPEN 0 件**。⑦ ブランチ名は W7 へ。2026-10-05: **B21（Gemini CLI が個人向け終了で止まった → Antigravity CLI へ移る）を追加し、同日 `agy` の導入・ログイン・画像の相談まで確かめて CLOSED＝OPEN 0 件**。2026-10-14: **B22（Windows Update の再起動とセッションの開き直し）を追加＝OPEN 1 件**。同日夜 **B23（メモリ不足とローカル LLM）を追加＝OPEN 2 件**。10/15 **B24（受け口の拾い直しの権限）を追加＝OPEN 3 件**。10/19 **B24 を CLOSED＝OPEN 2 件**。10/20 W1・W5 を更新（statusline の eff に ultracode のオンオフを出す・OPEN は 2 件のまま）。2026-12-25: **B23 を CLOSED・B22 は W8 へ・受信箱から B25〜B28 を追加＝OPEN 5 件（B25〜B29・どれも本人の一言待ち）**。
 
 ---
 
@@ -15,6 +15,7 @@ troubleshooting / memory に「残タスク」が散らばるのを防ぐ集約�
 | B26 | **C: の一時ファイルの整理** | 12/24 に別のセッションが測った分で約 50GB（Claude の会話の記録 18・Google ドライブの一時置き場 9.6・Claude デスクトップの vm_bundles 8.9・ごみ箱 6.3・uv 3.5・CapCut 2.8・codex-runtimes 1.4）。空きは 173GB（12/25）＝急がない | 本人の OK → 測り直して一覧のスクリプトを作り、本人が `!` で流す（`docs/c-drive-cleanup.md`）。ごみ箱には 11 月末の動画があるので、中身を見せてから | 受信箱 SETUP-037 |
 | B27 | **Chrome の「⌛Claude グループ」の消し忘れを知らせる hook** | 道具はハブにある（`chrome_claude_groups.ps1 list`）。全リポの `~/.claude/settings.json` に hook を 1 本足すことになる | 本人の OK → タブを閉じる道具（`tabs_close_mcp`）の後だけ `list` を回し、残っていれば知らせる形で作る。戻し方は `claude/README.md` へ | 受信箱 SETUP-008 |
 | B28 | **Claude Duet とつなぐ** | 別のリポのセッションが調べた分では、Claude Code とつなぐ公式の設定は無い。近い物は Remote Control（もう入っている）とクラウドのセッション | 本人に「Duet で何をしたいか」を聞いてから決める | 受信箱 SETUP-035 |
+| B29 | **`python` の別名を切る** | 2026-12-25 の実測: 別名は 1 回 1.5 秒、次の入口（`Python/bin`）なら 0.7 秒。hook が道具を使うたびに 2 回起こす | 本人が 設定 → アプリ → アプリ実行エイリアス で `python` をオフ → 新しい端末で `where.exe python` の先頭が `Python/bin` になったか、hook が動くかを見る | troubleshooting #40・#39 |
 
 ---
 
