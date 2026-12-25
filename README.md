@@ -31,6 +31,7 @@ Windows 11 上の Neovim + LazyVim + WezTerm 環境を、シンボリックリ�
 5. このリポの設定（nvim・WezTerm・PowerShell・statusline）は、下の「実体配置」の表どおりにリンクを張り直す。
 6. Slack の投稿役は、鍵を資格情報マネージャーにしまい直すだけで戻る。メンションで Claude を動かす受け口（`slack/listen.py`）は、アプリの鍵をしまい直し、対応表を人生管理の非公開リポの控えから戻し、自動起動を登録し直す（`slack/README.md` の「メンションで動かす」手順 3・6・7。Slack 側の設定は残っている）。
 7. ローカル LLM を使うなら `python llm/llm.py --install`（llama.cpp とモデルを落としてチェックサムを確かめる。NVIDIA のドライバと Python が要る）。`llm/README.md`。
+8. 本体の速さのモードを上げる＝Control Center →「パフォーマンス」→「電源設定」→ パフォーマンス モード（Fn ＋ F5 でも切り替わる）。「オフィス モード」のままだと CPU が約 3 分の 2 の速さでしか動かず、Windows の設定を見ても分からない（`docs/troubleshooting.md` #40）。
 
 ⚠️ 外付け SSD は、ドライブ文字だけで決めない。別の USB メモリが同じ文字になることがある。SSD にしか無いフォルダがあるかを見てから読み書きする。
 

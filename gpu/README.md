@@ -17,7 +17,7 @@
 
 ## 移し方
 
-1. そのリポの `.venv` に `moderngl` を入れる（1MB 未満）。
+1. そのリポの `.venv` に `moderngl` を入れる（1MB 未満）。この PC では、`.venv` の外の Python 3.14 にも 2026-12-25 に入れてある（`moderngl` 5.13.0・`glcontext` 3.3.0。新しい PC では `python -m pip install moderngl`・戻し方は `python -m pip uninstall moderngl glcontext`）。
 2. `frame_sample.py` の `Gpu` クラスの形を写す。部品（context・texture・program）は最初に 1 回だけ作り、コマごとに `run` を呼ぶ。
 3. 同じコマを今の書き方と GPU の両方で作り、差の平均と最大を出し、目でも比べてから替える。
 4. 書き出しは `-c:v h264_nvenc -preset p5 -rc vbr -cq <16〜20> -b:v 0`。元の `crf` と見比べて `cq` を決める。
