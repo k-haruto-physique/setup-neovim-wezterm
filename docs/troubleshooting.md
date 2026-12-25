@@ -1259,6 +1259,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 - `pwsh -File powershell/defender-exclusions.ps1`（管理者の確認が 1 回出る＝本人が回す）。前と後の CPU を測り、`~/.claude/state/defender-last.txt` に残す。戻す時は `-Undo`、測るだけなら `-Measure`。
 - 外すのは、リポの置き場・Claude の一時フォルダ・`~/.claude` の 3 つだけ。Defender そのものは止めない（改ざん防止がオンなので、スクリプトからは止められない）。
+- **2026-12-25 15:10 に本人が実行した**。Defender の CPU は、14:30 ごろの約 15% → 除外の後は平均 9%（6 秒ずつ 6 回・5〜13%）。道具の記録の「前 19.1%」は、別の大きさ調べが重なっていて高めに出ている。PC 全体は 100% のまま＝空いた分は動画作りなどの Python が使う。残りの 9% は、外していない場所（Python 本体・Git の道具・QGIS）の物を起こすたびの検査が主と見られる。
 - 引き換え: この 3 つの中の物（pip・npm で入れた物、Claude がそこへ落とした物も）は、調べられなくなる。
 
 ### `python` の入口（hook が道具を使うたびに 2 回起こす）
