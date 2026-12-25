@@ -9,6 +9,7 @@
 - 16万未満に下がったら（要約のあと）知らせの印を戻す＝次の山でまた知らせる
 窓が小さい（20万など）時は、それぞれ 6割・7割・5割と小さいほうを使う。
 statusLine の無い無人実行（claude -p）では値の書き手がいない＝何もしない。
+同じフックで、GitHub の見回り（github_watch.py）の未読も 1 会話に 1 回だけ出す（対話の本体だけ・サブエージェントと無人実行には出さない）。
 python context_guard.py selftest で陽性対照（100万と20万の窓で、段ごとに1回ずつ鳴り、2回目は黙る）。
 """
 import json
@@ -119,16 +120,29 @@ def selftest() -> int:
     return 0 if ok else 1
 
 
+def github(data: dict, sid: str) -> str:
+    """GitHub の見回りの未読（github_watch.notice）。サブエージェントの中では出さない＝本体の会話に届かないまま「出した」にしない。"""
+    if data.get("agent_id") or not (CTX_DIR / f"{sid}.json").exists():
+        return ""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import github_watch
+        return github_watch.notice(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or "", sid)
+    except Exception:  # noqa: BLE001 — 見回りの都合で、記憶の知らせと道具を止めない
+        return ""
+
+
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "selftest":
         return selftest()
     try:
-        sid = json.load(sys.stdin).get("session_id") or ""
+        data = json.load(sys.stdin)
+        sid = data.get("session_id") or ""
     except Exception:
         return 0
     if not sid or not CTX_DIR.exists():
         return 0
-    msg = check(CTX_DIR, sid)
+    msg = "\n".join(m for m in (check(CTX_DIR, sid), github(data, sid)) if m)
     if msg:
         sys.stdout.reconfigure(encoding="utf-8")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg}}, ensure_ascii=False))
