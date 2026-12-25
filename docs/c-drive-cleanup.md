@@ -60,6 +60,8 @@ Notion は本体のアンインストールのあと、空のフォルダと起�
 
 ## 次にまた C: が減ったら（見る順）
 
+0. `python claude/clean_c_drive.py` で一覧を見る → よければ本人が `--go` を付けて流す。2026-12-25 の時点で大きかったのは、動いている会話の一時フォルダ（`%LOCALAPPDATA%\Temp\claude\s\<番号>`・合計 59.7GB・動画のコマや PDF）＝持ち主の会話に片づけを頼む。
+
 1. `%LOCALAPPDATA%\Temp\claude` … 動いているセッションの ID（`~/.claude/sessions/*.json` の `sessionId`）に無いフォルダと、24 時間書かれていない `tasks\*.output` は消してよい。**動いているセッションのフォルダの丸ごとは消さない**（作業の途中の物がある）。
 2. 動画の作業フォルダの `v1`〜 … 最新の `v` 以外。
 3. `~/.claude/projects` の古い `.jsonl`（resume できなくなるだけ・memory は別）。

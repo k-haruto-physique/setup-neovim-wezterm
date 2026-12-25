@@ -1279,4 +1279,5 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 ### 次に重くなった時
 
-- CPU 0 のまま大きなメモリを抱えた Python が残っていないかを先に見る（親がもう居ない物は取り残し）。止めるのは起動した会話の側。
+- 取り残しのプロセス: `python claude/orphans.py`（道具のあとの hook も 10 分に 1 回見て知らせる）。止めるのは起動した会話の側。
+- 重い処理は `claude/heavy.py run --name <会話の名> -- <命令>` で流す（PC 全体で同時に 2 本まで）。`heavy.py status` で使用中を見る。
