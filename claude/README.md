@@ -26,7 +26,7 @@ Claude Code 入力欄の真上に出る 2 段ステータスラインの**正本
 
 **道具のあとの hook は 1 本**（2026-12-25〜・本人「すべてすすめて」）: `post_tool.py` が、下の「会話の記憶の知らせ」「GitHub の見回り」「返事を日本語に保つ」の道具のあとの分と、取り残されたプロセスの知らせ（`orphans.py`）を 1 回の起動でまとめて出す。`~/.claude/settings.json` の `hooks.PostToolUse` は `{"matcher": "*", "hooks": [{"type": "command", "command": "\"%LOCALAPPDATA% の実際の場所/Python/bin/python.exe\" \"…/claude/post_tool.py\"", "timeout": 10}]}` の 1 つだけ（`python` の別名は起動が 2 倍以上遅いので、入口を直に書く）。戻す時は、`context_guard.py`（引数なし）と `lang_guard.py posttool` を 2 つの項目に分けて書く（変える前の控え＝`~/.claude/settings.json.bak-20261225-hook`）。
 
-**重い処理の順番待ち**（2026-12-25〜）: `heavy.py run --name <会話の名> -- <命令>`。PC 全体で同時に 2 本まで・優先度は通常以下・終われば印は自動で外れる。`heavy.py status` で使用中を見る。
+**重い処理の順番待ち**（2026-12-25〜）: `heavy.py run --name <会話の名> -- <命令>`。PC 全体で同時に 2 本まで・優先度は通常（`--low` で下げられるが、混んでいると進まない）・終われば印は自動で外れる。`heavy.py status` で使用中を見る。
 
 **C: の掃除**（2026-12-25〜）: `clean_c_drive.py`（一覧だけ）→ `--go`（本人が回す）。作り直せる物だけ。
 
