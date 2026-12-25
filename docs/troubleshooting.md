@@ -1281,4 +1281,6 @@ irm https://antigravity.google/cli/install.ps1 | iex
 ### 次に重くなった時
 
 - 取り残しのプロセス: `python claude/orphans.py`（道具のあとの hook も 10 分に 1 回見て知らせる）。止めるのは起動した会話の側。
-- 重い処理は `claude/heavy.py run --name <会話の名> -- <命令>` で流す（PC 全体で同時に 2 本まで）。`heavy.py status` で使用中を見る。
+- 重い処理は `claude/heavy.py run --name <会話の名> --retry 2 -- <命令>` で流す（同時に 2 本まで・メモリが空くまで待つ・メモリ不足で落ちたら自動で流し直す）。`heavy.py status` で使用中と残りを見る。
+- メモリ不足がいつ起きたかは、Windows の System ログの `Microsoft-Windows-Resource-Exhaustion-Detector` に、使っていた物の名前つきで残る。
+- Claude の会話そのもの（端末ごと）が落ちた時は、自動では開き直さない。`restore`（#32）で開き直す。
