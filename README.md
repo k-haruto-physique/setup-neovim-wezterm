@@ -41,6 +41,7 @@ Windows 11 上の Neovim + LazyVim + WezTerm 環境を、シンボリックリ�
 - 毎日の起動は `cc <リポ>`（前回の続き）と `cn <リポ>`（新しく）。`docs/keybinds.md` の PowerShell の節。
 - 昼間に再起動されないように、設定 → Windows Update → 詳細オプションの「最新の状態にしてください」をオフにする（2026-10-14〜。新しい PC でも同じにする。セキュリティ更新はそのまま入る。画面で見つからなければレジストリへ直接＝troubleshooting #32）。
 - 控えを取る常駐タスク `Claude Session Snapshot` は `pwsh -File claude/register-session-snapshot-task.ps1` で登録する（管理者不要）。理由・中身・外し方は `docs/troubleshooting.md` #32。
+- PC の重さを記録する常駐タスク `Claude PC Log` は `pwsh -File claude/register-pc-log-task.ps1` で登録する（管理者不要・外し方は台本の頭）。
 
 ## 結論
 
@@ -84,6 +85,8 @@ setup-neovim-wezterm/
 │   ├── CHANGELOG.md
 │   ├── session-snapshot.ps1   # 開いている会話の控え（ログオンタスク Claude Session Snapshot）
 │   ├── register-session-snapshot-task.ps1 # 上の登録
+│   ├── pc_log.py              # PC の重さの記録（ログオンタスク Claude PC Log）
+│   ├── register-pc-log-task.ps1 # 上の登録
 │   ├── restore-sessions.ps1   # 再起動の前の会話を開き直す（restore）
 │   ├── session-common.ps1     # 上と profile.ps1 の cc／cn の共通部品
 │   ├── mcp_scope.py           # MCP サーバーを使うリポだけに置く・戻す（troubleshooting #34）

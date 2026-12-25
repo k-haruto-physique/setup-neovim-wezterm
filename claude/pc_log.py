@@ -1,6 +1,8 @@
 """PC の重さを、切れ目なく記録する（瞬間の値で判断しないため）。
 
-  python claude/pc_log.py run --hours 8      5 秒ごとに記録（1 行＝その 5 秒間の平均・抜けなし）
+  python claude/pc_log.py run --hours 8      5 秒ごとに記録（1 行＝その 5 秒間の平均・抜けなし）。ふだんはログオンタスク「Claude PC Log」が
+                                             動かしている（登録＝register-pc-log-task.ps1）ので、手では要らない
+  python claude/pc_log.py days               日ごとのまとめ（メモリの増設を決める時など）
   python claude/pc_log.py report --min 60    直近 60 分のまとめ（平均・真ん中・上位 1 割・張り付いていた時間）
 
 指標:
@@ -94,9 +96,6 @@ def sample(p: Pdh) -> dict:
 
 def run(hours: float) -> int:
     DIR.mkdir(parents=True, exist_ok=True)
-    for f in DIR.glob("*.jsonl"):
-        if time.time() - f.stat().st_mtime > 14 * 86400:
-            f.unlink()
     lock = open(DIR / "run.lock", "a+b")
     import msvcrt
     try:
@@ -105,8 +104,12 @@ def run(hours: float) -> int:
     except OSError:
         print("もう記録している")
         return 0
-    p, end = Pdh(), time.time() + hours * 3600
+    p, end, day = Pdh(), time.time() + hours * 3600, ""
     while time.time() < end:
+        if day != (day := time.strftime("%Y%m%d")):  # 始めと、日が変わった時に、古い記録を消す
+            for f in DIR.glob("*.jsonl"):
+                if time.time() - f.stat().st_mtime > 14 * 86400:
+                    f.unlink()
         time.sleep(STEP)
         with open(DIR / f"{time.strftime('%Y%m%d')}.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(sample(p), ensure_ascii=False) + "\n")
@@ -115,9 +118,20 @@ def run(hours: float) -> int:
 
 def rows(minutes: float) -> list[dict]:
     out = []
-    for f in sorted(DIR.glob("*.jsonl"))[-3:]:
+    for f in sorted(DIR.glob("*.jsonl"))[-(int(minutes // 1440) + 2):]:
         out += [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.endswith("}")]
     return [r for r in out if r["t"] >= time.time() - minutes * 60]
+
+
+def days() -> int:
+    print("日付  記録    CPU 平均  95%以上  クロック  空き平均  1GB未満  2GB未満")
+    for f in sorted(DIR.glob("*.jsonl")):
+        r = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.endswith("}")]
+        if r:
+            n, h = len(r), STEP / 3600
+            print(f"{f.stem[4:6]}/{f.stem[6:]} {n * h:5.1f}時間 {st.mean(x['busy'] or 0 for x in r):6.0f}% {sum((x['busy'] or 0) >= 95 for x in r) / n:7.0%} {st.mean(x['clock'] or 0 for x in r):8.0f}%"
+                  f" {st.mean(x['free'] for x in r):7.1f}GB {sum(x['free'] < 1 for x in r) * h * 60:6.0f}分 {sum(x['free'] < 2 for x in r) * h * 60:6.0f}分")
+    return 0
 
 
 def report(minutes: float) -> int:
@@ -148,7 +162,10 @@ def report(minutes: float) -> int:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    if sys.stdout:  # 常駐の時（pythonw）は無い
+        sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
+    if a[:1] == ["days"]:
+        raise SystemExit(days())
     get = lambda k, d: float(a[a.index(k) + 1]) if k in a else d
     raise SystemExit(run(get("--hours", 8)) if a[:1] == ["run"] else report(get("--min", 60)) if a[:1] == ["report"] else (print(__doc__) or 2))
