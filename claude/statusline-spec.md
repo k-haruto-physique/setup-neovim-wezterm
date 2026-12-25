@@ -279,7 +279,7 @@ Claude Code は Windows + Git Bash インストール環境では statusLine コ
 | ultracode（`+ultracode`） | payload に無いので `data.transcript_path` の transcript（attachment・`/effort` の結果・圧縮・人のプロンプト行）＋ `~/.claude/sessions/$env:CLAUDE_PID.json` の `startedAt`。読んだ所までの控えは `%TEMP%\claude-statusline\uc-<CLAUDE_PID>.json`。`data.model.id` が xhigh 非対応の表に当たる時は読まない |
 | ディレクトリ | `data.workspace.current_dir`(`~` 短縮 + 末尾 10 階層) |
 | Git ブランチ / dirty / ahead-behind | `git rev-parse` / `git status --porcelain` / `git rev-list` |
-| Context 使用率 | `data.context_window.used_percentage` + `context_window_size` |
+| Context 使用率 | `data.context_window.used_percentage` + `context_window_size`（⚠️ 割合の分母は窓の大きさと限らない。1M の窓で約 40 万が分母だった・2026-12-25 実測。トークン数が要る時は `current_usage` を足す） |
 | 5h / 7d レート使用率 + reset 残時間 | `data.rate_limits.{five_hour,seven_day}.used_percentage` / `.resets_at` |
 | Fable5 / premium 週間制限（◒）| `data.rate_limits.{seven_day_overage_included,seven_day_opus,seven_day_sonnet}`（優先順で最初の 1 つ）。**2.1.216 では payload に未搭載＝現在は非表示**。下記「前方互換」参照 |
 | 編集行数 (+追加 / -削除) | `data.cost.total_lines_added` / `data.cost.total_lines_removed`（>0 のみ表示） |

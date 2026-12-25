@@ -1,6 +1,8 @@
 """会話の記憶（コンテキスト）が要約（圧縮）の入りうる量に近づいたら、Claude に控えを書くよう知らせる（PostToolUse のフック）。
 
 使用率はフックには渡らないので、statusline.ps1 が ~/.claude/state/ctx/<session_id>.json に書いた {used, size} を読み、トークン数に直す。
+used は statusline.ps1 が実数（current_usage）から作り直した size に対する割合。画面の割合（shown）は分母が約 40 万で、そのまま 100 万に掛けると
+2.5 倍に数える（2026-12-22〜25 に「81万」などと出た）。
 割合でなくトークン数で見る（2026-10-29）: 100万の窓でも自動の要約は 22万〜98万の間のどこかで入り（直近3日の45回）、
 6割（60万）で鳴らす作りでは 45回中34回が鳴る前に要約された。要約の直後は 8万〜15万に戻る。
 - 18万以上（初回）: 区切りのよい所で NEXT・メモ・控えを書く
@@ -65,6 +67,8 @@ def check(ctx_dir: Path, sid: str) -> str:
     if mark.exists():
         nums = [int(x) for x in mark.read_text(encoding="utf-8").split() if x.isdigit()]
         last = max(nums) if nums and max(nums) >= 1000 else 0  # 旧形式（"60 70"＝割合）は読み捨てる
+        if last > tokens + STEP:
+            last = 0  # 今の量よりずっと上の印＝数え方を直す前（2.5 倍）の物。残すと次の要約まで鳴らない
     if tokens < levels(size)[2]:
         if mark.exists():
             mark.unlink(missing_ok=True)
@@ -116,6 +120,10 @@ def selftest() -> int:
     # 旧形式の印（"60 70"）が残っていても、新しい段で鳴る
     (d / "o.warned").write_text("60 70", encoding="utf-8")
     ok &= "区切り" in at(18, sid="o")
+    # 数え方を直す前の大きすぎる印（71万）が残っていても、今の量（32万）で 1 回だけ鳴る
+    (d / "b.warned").write_text("710000", encoding="utf-8")
+    ok &= "10万進んだ" in at(32.16, sid="b")
+    ok &= at(33, sid="b") == ""
     print("RESULT: OK" if ok else "RESULT: MISSING")
     return 0 if ok else 1
 

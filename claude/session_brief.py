@@ -136,7 +136,7 @@ def section_today() -> list[str]:
     today = dt.date.today().isoformat()
     if t.get("date") != today:
         return [f"（today.json が古い＝{t.get('date')}・休みかはカレンダー「休日」で確かめる）"]
-    return [f"=== 今日 {today}: {t.get('label') or ('休み' if t.get('off') else '勤務日 8:00–16:30＝画面を前に出さない')} ==="]
+    return [f"=== 今日 {today}: {t.get('label') or ('休み' if t.get('off') else '勤務日 8:00–16:30＝私用の画面を前に出さない（昼休み 12:15–13:00 は出してよい）')} ==="]
 
 
 def main() -> int:

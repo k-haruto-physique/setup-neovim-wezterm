@@ -490,7 +490,15 @@ try {
                 if ($data.session_id) {
                     $ctxDir = Join-Path $env:USERPROFILE ".claude/state/ctx"
                     if (-not (Test-Path $ctxDir)) { New-Item -ItemType Directory -Path $ctxDir -Force | Out-Null }
-                    $ctxObj = @{ used = $usedRounded; size = $winSize; ts = (Get-Date).ToString("s") } | ConvertTo-Json -Compress
+                    # used_percentage の分母は context_window_size と限らない（2026-12-25 実測: 1M の窓で 40 万が分母＝21.6 万を 54% と渡す）。
+                    # 知らせはトークン数で決めるので、current_usage の実数から size に対する割合を作り直す。無い版では今までどおり
+                    $ctxUsed = $usedRounded; $ctxTokens = $null
+                    $cu = $data.context_window.current_usage
+                    if ($null -ne $cu -and $winSize -gt 0) {
+                        $ctxTokens = [long]$cu.input_tokens + [long]$cu.cache_creation_input_tokens + [long]$cu.cache_read_input_tokens
+                        if ($ctxTokens -gt 0) { $ctxUsed = [math]::Round($ctxTokens / $winSize * 100, 2) } else { $ctxTokens = $null }
+                    }
+                    $ctxObj = @{ used = $ctxUsed; size = $winSize; tokens = $ctxTokens; shown = $usedRounded; ts = (Get-Date).ToString("s") } | ConvertTo-Json -Compress
                     Set-Content -LiteralPath (Join-Path $ctxDir "$($data.session_id).json") -Value $ctxObj -Encoding utf8 -ErrorAction SilentlyContinue
                 }
             } catch {}
